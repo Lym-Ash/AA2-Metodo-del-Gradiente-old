@@ -32,6 +32,12 @@ namespace AA2.Target
         public bool frozen;
         public Vector3 startPoint = new Vector3(0f, 2.9f, 1.2f);
 
+        /// <summary>True si un brazo ya lo sujetó o está siendo capturado.</summary>
+        public bool Held
+        {
+            get { return _held || _captured; }
+        }
+
         bool _jumping;
         bool _held;
         bool _captured;
@@ -118,6 +124,11 @@ namespace AA2.Target
             if (_held)
             {
                 _heldTime += Time.deltaTime;
+
+                // Un brazo ya lo sujeta: se deja arrastrar poco a poco hacia
+                // Doc. Octopus mientras forcejea (ya no salta).
+                _position = Vector3.MoveTowards(_position, holdPoint, 0.5f * Time.deltaTime);
+
                 float a = struggleAmplitude;
                 Vector3 wiggle = new Vector3(
                     Mathf.Sin(_heldTime * 19f) * a,

@@ -37,6 +37,7 @@ La escena es completamente procedural y se puede regenerar desde el menú
 | Cada brazo con múltiples articulaciones (4–7) | 4 brazos de **6 articulaciones** (`Arm/ArmDefinition.cs`) |
 | Los brazos **se estiran y se retraen** | La longitud de cada segmento también es variable del descenso de gradiente (0,65×–1,30× su longitud base) |
 | Brazos que siguen la posición cambiante del objetivo | `Arm/ArmIKController.cs` (IK cada frame con arranque en caliente) |
+| Sin atravesar a Spider-Man | Seguimiento a 0,7 m de la base; al ser sujetado deja de saltar y es arrastrado hacia Doc. Octopus |
 | Movimiento suave y evita movimientos bruscos | Muelle-amortiguador por articulación, límites de velocidad (8°/s y 0,11 m/s), suavizado exponencial del objetivo y búsqueda de línea en el solver |
 | Mecanismo de agarre realista | Pinza de dos mordazas que se cierra en 0,3 s (`OctopusArm.SetGrip`) y máquina de estados de agarre |
 | Movimiento de Spider-Man (balanceo, salto) | `Target/SpiderManTarget.cs`: salta de forma aleatoria (arco de Bézier) dentro de una caja delimitada por 4 barras horizontales que forman un cuadrado en el techo |
@@ -156,25 +157,25 @@ Detalles que dan estabilidad:
 
 ### 3.3 Agarre
 
-`ArmIKController` calcula para cada brazo su punto de ataque a partir de su
-propio lado: dirección 3D desde el objetivo hacia la base del brazo × 0,18 m,
-más 0,05 m hacia arriba. Al estar las cuatro bases en direcciones distintas, cada
-brazo llega por su lado y no se cruzan. Compara la distancia entre la pinza y ese
-punto: si es menor que `grabRadius` (0,24 m), empieza a cerrar la pinza durante
-`closeDuration` (0,3 s). Si mientras se cierra el objetivo se aleja más de
-2,2 × `grabRadius`, el cierre se cancela y la pinza vuelve a abrirse.
+### 3.3 Dos modos: seguimiento y agarre
 
-La animación de agarre tiene tres pasos:
+Cada brazo tiene dos comportamientos:
 
-1. **Cierre de la pinza**: las dos mordazas (naranja emisivo, apertura 32° →
-   cierre −14°) giran alrededor del extremo del brazo.
-2. **Sujetar**: al completar el cierre, el brazo avisa a Spider-Man
-   (`SetHeld(true)`): deja de saltar y forcejea en el sitio con un pequeño
-   temblor mientras los demás brazos lo persiguen.
-3. **Captura**: cuando 2 brazos lo tienen, `GameManager` lanza `BeginCapture()` y
-   Spider-Man es arrastrado en 0,85 s (suavizado) hasta un punto delante de
-   Doc. Octopus `(0; 2,1; 0,9)`, mientras los brazos lo acompañan con las pinzas
-   cerradas. Después aparece `¡ATRAPADO!`.
+- **Seguimiento** (`followRadius` = 0,7 m): el brazo apunta en la dirección de
+  Spider-Man pero se queda a 0,7 m de su base. No entra en el espacio del
+  objetivo ni lo atraviesa: la caja de saltos está a más de 1,5 m de cada base.
+- **Garra (lanzamiento)**: cuando la distancia base–Spider-Man baja de
+  `lungeRange` (1,8 m), el brazo se lanza (límites de velocidad × 3,5) hacia la
+  superficie del cuerpo: el punto objetivo es
+  `centro + dirección a la base × bodyRadius` (0,3 m), así la pinza queda en el
+  lado del brazo y sus mordazas se cierran alrededor del torso. Si otro brazo ya
+  lo sujeta, los demás amplían su alcance (× 1,2) para rodearlo también.
+- Al iniciar el lanzamiento, Spider-Man pasa a estado **sujeto**: deja de saltar,
+  forcejea y es arrastrado lentamente (0,5 m/s) hacia Doc. Octopus; así no vuelve
+  a atravesar ningún brazo. Cuando la pinza está a ≤ 0,12 m del punto de agarre,
+  se cierra en 0,25 s y el brazo queda `Gripped`.
+- Con 2 brazos `Gripped`, `GameManager` lanza la captura final: Spider-Man es
+  arrastrado en 0,85 s hasta `(0; 2,1; 0,9)` y aparece `¡ATRAPADO!`.
 Al completarse el cierre se marca `Gripped`; `GameManager` cuenta los brazos
 agarrados y declara victoria con 2.
 
@@ -183,10 +184,10 @@ agarrados y declara victoria con 2.
 `SpiderManTarget` salta aleatoriamente dentro de una caja situada bajo un
 **cuadrado de 4 barras horizontales** en el techo (lado 2,8 m):
 
-- Los límites de salto son x ∈ [−1,0; 1,0], y ∈ [1,75; 2,9], z ∈ [0,45; 1,95]:
+- Los límites de salto son x ∈ [−1,0; 1,0], y ∈ [2,0; 3,1], z ∈ [1,6; 2,8]:
   dentro del alcance de los brazos pero lo bastante amplio para que tengan que
-  perseguirlo.
-- Cada salto dura 0,65 s, sigue una curva de Bézier con altura de arco 0,6 m y
+  perseguirlo. El cuadrado de barras está centrado en z = 2,2.
+- Cada salto dura 0,7 s, sigue una curva de Bézier con altura de arco 0,6 m y
   aterriza en un punto sorteado a al menos 0,85 m del anterior. La pausa al caer
   es muy corta (0,05–0,2 s), así que Spider-Man casi nunca se queda quieto.
 - El destino y el momento del siguiente salto son aleatorios, de modo que los

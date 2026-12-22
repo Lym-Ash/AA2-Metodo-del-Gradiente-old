@@ -112,7 +112,7 @@ namespace AA2.EditorTools
             frame.transform.SetParent(root.transform, false);
 
             const float side = 2.8f;
-            const float centerZ = 1.2f;
+            const float centerZ = 2.2f;
             const float barY = 4.0f;
             Vector3[] barPositions =
             {
@@ -242,14 +242,14 @@ namespace AA2.EditorTools
             }
 
             SpiderManTarget target = root.AddComponent<SpiderManTarget>();
-            target.min = new Vector3(-1.0f, 1.75f, 0.45f);
-            target.max = new Vector3(1.0f, 2.9f, 1.95f);
-            target.jumpDuration = 0.65f;
+            target.min = new Vector3(-1.0f, 2.0f, 1.6f);
+            target.max = new Vector3(1.0f, 3.1f, 2.8f);
+            target.jumpDuration = 0.7f;
             target.jumpArcHeight = 0.6f;
             target.pauseMin = 0.05f;
             target.pauseMax = 0.2f;
             target.minJumpDistance = 0.85f;
-            target.startPoint = new Vector3(0.9f, 2.0f, 0.6f);
+            target.startPoint = new Vector3(1.0f, 3.0f, 2.7f);
             target.holdPoint = new Vector3(0f, 2.1f, 0.9f);
             return target;
         }
@@ -262,9 +262,10 @@ namespace AA2.EditorTools
                 ArmIKController controller = arms[i].gameObject.AddComponent<ArmIKController>();
                 controller.arm = arms[i];
                 controller.target = spider;
-                controller.sideOffset = true;
-                controller.sideOffsetRadius = 0.18f;
-                controller.sideOffsetHeight = 0.05f;
+                controller.followRadius = 0.7f;
+                controller.lungeRange = 1.8f;
+                controller.bodyRadius = 0.3f;
+                controller.lungeSpeedMultiplier = 3.5f;
                 controller.wavePhase = i * 1.3f;
                 controllers[i] = controller;
             }

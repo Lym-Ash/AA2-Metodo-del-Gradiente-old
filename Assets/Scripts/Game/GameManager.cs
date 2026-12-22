@@ -81,7 +81,7 @@ namespace AA2.Game
             label.fontSize = 18;
             label.normal.textColor = Color.white;
             GUI.Label(new Rect(16f, 12f, 320f, 26f), "Tiempo: " + Elapsed.ToString("0.0") + " s", label);
-            GUI.Label(new Rect(16f, 40f, 320f, 26f), "Brazos: " + GrippedArms + " / " + armsNeeded, label);
+            GUI.Label(new Rect(16f, 40f, 320f, 26f), "Brazos: " + Mathf.Min(GrippedArms, armsNeeded) + " / " + armsNeeded, label);
 
             if (!Won && !Lost) return;
 

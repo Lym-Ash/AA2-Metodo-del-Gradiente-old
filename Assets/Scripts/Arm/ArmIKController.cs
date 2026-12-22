@@ -6,12 +6,17 @@ using UnityEngine;
 namespace AA2.Arm
 {
     /// <summary>
-    /// Controla un brazo con IK por descenso de gradiente (ángulos + longitudes)
-    /// para que su pinza siga al objetivo. El resultado del solver pasa por una
-    /// dinámica de muelle-amortiguador por articulación (arranque y parada
-    /// suaves, con un poco de inercia) y por límites de velocidad y extensión.
-    /// Gestiona también la máquina de estados de agarre:
-    /// abierta → cerrando → agarrada.
+    /// Controla un brazo con IK por descenso de gradiente (ángulos + longitudes).
+    ///
+    /// Dos modos:
+    ///  - SEGUIMIENTO: el brazo apunta en la dirección de Spider-Man pero se
+    ///    queda a una distancia fija de su base (followRadius). Así "sigue su
+    ///    movimiento" sin entrar en su espacio ni atravesarlo.
+    ///  - AGARRE: cuando Spider-Man entra en el alcance del brazo, el brazo se
+    ///    lanza hacia la superficie de su cuerpo (bodyRadius desde su centro),
+    ///    cierra la pinza y lo sujeta. A partir de ahí Spider-Man deja de saltar.
+    /// La salida del solver pasa por un muelle-amortiguador y por límites de
+    /// velocidad; durante el lanzamiento los límites se multiplican.
     /// </summary>
     public class ArmIKController : MonoBehaviour
     {
@@ -25,42 +30,45 @@ namespace AA2.Arm
         public float maxStepDeg = 12f;
         public float tolerance = 0.02f;
 
+        [Header("Seguimiento (apuntar sin tocar)")]
+        [Tooltip("Radio (m) desde la base del brazo al que se queda apuntando en modo seguimiento.")]
+        public float followRadius = 0.7f;
+        public float targetSmoothing = 0.2f;
+
+        [Header("Agarre")]
+        [Tooltip("Distancia (m) base-centro de Spider-Man por debajo de la cual el brazo se lanza a agarrarlo.")]
+        public float lungeRange = 2.05f;
+        [Tooltip("Distancia (m) desde el centro de Spider-Man a la que se coloca la punta de la pinza al agarrar.")]
+        public float bodyRadius = 0.3f;
+        public float lungeSmoothing = 0.05f;
+        public float grabTolerance = 0.12f;
+        public float closeDuration = 0.25f;
+        [Tooltip("Multiplicador de los límites de velocidad mientras el brazo se lanza.")]
+        public float lungeSpeedMultiplier = 3.5f;
+
         [Header("Velocidad articular y de extensión")]
-        [Tooltip("Límite de giro por segundo de cada articulación (grados).")]
         public float maxJointSpeedDeg = 8f;
 
         [Tooltip("Límite de cambio de longitud por segundo de cada segmento (m).")]
         public float maxLengthSpeed = 0.11f;
 
         [Header("Dinámica (muelle)")]
-        [Tooltip("Frecuencia natural del muelle por articulación (rad/s).")]
         public float springFrequency = 4.5f;
 
         [Range(0f, 1.5f)]
         public float springDamping = 0.75f;
 
         [Header("Onda de postura")]
-        [Tooltip("Onda sinusoidal que recorre las articulaciones y sesga la pose del IK (grados).")]
         public float waveAmplitudeDeg = 7f;
         public float waveSpeed = 2.2f;
         public float waveJointPhase = 0.8f;
         public float wavePhase = 0f;
         public float angleRegularization = 0.25f;
 
-        [Header("Suavizado y agarre")]
-        public float targetSmoothing = 0.2f;
-        public float grabRadius = 0.24f;
-        public float closeDuration = 0.3f;
-
-        [Header("Aproximación lateral")]
-        [Tooltip("Si está activo, cada brazo ataca desde su propio lado (dirección base → objetivo, en 3D).")]
-        public bool sideOffset = true;
-        public float sideOffsetRadius = 0.22f;
-        public float sideOffsetHeight = 0.05f;
-
         public bool Gripped { get; private set; }
         public float Grip { get; private set; }
         public float TipError { get; private set; }
+        public bool Lunging { get; private set; }
 
         Vec3 _smoothedTarget;
         bool _hasTarget;
@@ -84,6 +92,7 @@ namespace AA2.Arm
         public void ResetArm()
         {
             _hasTarget = false;
+            Lunging = false;
             _closing = false;
             _closingTimer = 0f;
             Gripped = false;
@@ -107,18 +116,40 @@ namespace AA2.Arm
         {
             if (arm == null || target == null) return;
 
-            Vector3 desiredPosition;
-            if (sideOffset)
+            Vector3 baseWorld = arm.transform.TransformPoint(arm.definition.basePosition);
+            Vector3 spiderPosition = target.position;
+            Vector3 toSpider = spiderPosition - baseWorld;
+            float distanceToSpider = toSpider.magnitude;
+            Vector3 dirToBase = distanceToSpider > 0.0001f
+                ? -toSpider / distanceToSpider
+                : Vector3.zero;
+
+            SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
+
+            // ¿Entra en el alcance? Entonces el brazo se lanza a agarrarlo.
+            // Si Spider-Man ya está sujeto por otro brazo, los demás tienen un
+            // alcance algo mayor para rodearlo y sujetarlo también.
+            float range = (spider != null && spider.Held) ? lungeRange * 1.2f : lungeRange;
+            if (!Lunging && !Gripped && distanceToSpider <= range)
             {
-                Vector3 baseWorld = arm.transform.TransformPoint(arm.definition.basePosition);
-                Vector3 toBase = baseWorld - target.position;
-                if (toBase.sqrMagnitude < 0.0001f) toBase = Vector3.zero;
-                else toBase.Normalize();
-                desiredPosition = target.position + toBase * sideOffsetRadius + Vector3.up * sideOffsetHeight;
+                BeginLunge();
+            }
+
+            Vector3 desiredPosition;
+            float smoothing;
+            if (Lunging || Gripped)
+            {
+                // Punta sobre la superficie del cuerpo de Spider-Man, por el lado
+                // del brazo: la pinza se cierra alrededor de su cuerpo.
+                desiredPosition = spiderPosition + dirToBase * bodyRadius;
+                smoothing = lungeSmoothing;
             }
             else
             {
-                desiredPosition = target.position + targetOffset;
+                // Seguimiento: apuntar en su dirección quedándose a followRadius
+                // de la base. El brazo nunca invade el espacio de Spider-Man.
+                desiredPosition = baseWorld + toSpider.normalized * followRadius;
+                smoothing = targetSmoothing;
             }
 
             Vec3 wanted = Vec3.FromUnity(desiredPosition);
@@ -129,7 +160,7 @@ namespace AA2.Arm
             }
             else
             {
-                _smoothedTarget = MathUtil.Damp(_smoothedTarget, wanted, targetSmoothing, Time.deltaTime);
+                _smoothedTarget = MathUtil.Damp(_smoothedTarget, wanted, smoothing, Time.deltaTime);
             }
 
             float[] angles = arm.Angles;
@@ -177,8 +208,9 @@ namespace AA2.Arm
             {
                 float k = springFrequency * springFrequency;
                 float c = 2f * springDamping * springFrequency;
-                float maxAngleDelta = maxJointSpeedDeg * dt;
-                float maxLengthDelta = maxLengthSpeed * dt;
+                float speedMultiplier = (Lunging && !Gripped) ? lungeSpeedMultiplier : 1f;
+                float maxAngleDelta = maxJointSpeedDeg * speedMultiplier * dt;
+                float maxLengthDelta = maxLengthSpeed * speedMultiplier * dt;
 
                 for (int j = 0; j < n; j++)
                 {
@@ -207,35 +239,36 @@ namespace AA2.Arm
                 return;
             }
 
-            if (!_closing && TipError <= grabRadius)
+            if (!Lunging) return;
+
+            if (!_closing && TipError <= grabTolerance)
             {
                 _closing = true;
+                _closingTimer = 0f;
             }
 
             if (_closing)
             {
-                if (TipError > grabRadius * 2.2f)
-                {
-                    _closing = false;
-                    _closingTimer = 0f;
-                    Grip = 0f;
-                    arm.SetGrip(0f);
-                    return;
-                }
-
                 _closingTimer += Time.deltaTime;
                 Grip = Mathf.Clamp01(_closingTimer / Mathf.Max(0.01f, closeDuration));
                 arm.SetGrip(Grip);
                 if (Grip >= 1f)
                 {
                     Gripped = true;
-                    if (target != null)
-                    {
-                        SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
-                        if (spider != null) spider.SetHeld(true);
-                    }
                     Debug.Log("[AA2] " + arm.definition.id + " agarrado en t=" + Time.time.ToString("F2"));
                 }
+            }
+        }
+
+        void BeginLunge()
+        {
+            Lunging = true;
+            Debug.Log("[AA2] " + arm.definition.id + " se lanza en t=" + Time.time.ToString("F2"));
+
+            if (target != null)
+            {
+                SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
+                if (spider != null) spider.SetHeld(true);
             }
         }
     }
