@@ -32,17 +32,17 @@ La escena es completamente procedural y se puede regenerar desde el menú
 |---|---|
 | IK por **descenso de gradiente** | `Scripts/IK/GradientDescentIK.cs` |
 | Cada brazo con múltiples articulaciones (4–7) | 4 brazos de **6 articulaciones** (`Arm/ArmDefinition.cs`) |
-| Los brazos **se estiran y se retraen** | La longitud de cada segmento también es variable del descenso de gradiente (0,65×–1,30× su longitud base) |
-| Brazos que siguen la posición cambiante del objetivo | `Arm/ArmIKController.cs` (IK cada frame con arranque en caliente) |
+| Los brazos **se estiran y se retraen** | Escala proporcional a la distancia base–objetivo (0,65×–1,2× la longitud base), con límite de velocidad |
+| Brazos que siguen la posición cambiante del objetivo | `Arm/ArmIKController.cs` (IK cada frame, 8 iteraciones) |
 | Sin atravesar a Spider-Man | Seguimiento a 0,7 m de la base; al ser sujetado deja de saltar y es arrastrado hacia Doc. Octopus |
-| Movimiento suave y evita movimientos bruscos | Muelle-amortiguador por articulación, límites de velocidad (8°/s y 0,11 m/s), suavizado exponencial del objetivo y búsqueda de línea en el solver |
-| Mecanismo de agarre realista | Pinza de dos mordazas que se cierra en 0,3 s (`OctopusArm.SetGrip`) y máquina de estados de agarre |
-| Movimiento de Spider-Man (balanceo, salto) | `Target/SpiderManTarget.cs`: salta de forma aleatoria (arco de Bézier) dentro de una caja delimitada por 4 barras horizontales que forman un cuadrado en el techo |
+| Movimiento suave y evita movimientos bruscos | Límites de velocidad (8°/s y 0,11 m/s) y suavizado exponencial del objetivo (`Damp`) |
+| Mecanismo de agarre realista | Pinza de dos mordazas que se cierra en 0,2 s (`OctopusArm.SetGrip`) y máquina de estados de agarre |
+| Movimiento de Spider-Man (balanceo, salto) | `Target/SpiderManTarget.cs`: salta de forma aleatoria (arco parabólico: `Lerp` + `sin(πt)`) dentro de una caja delimitada por 4 barras horizontales que forman un cuadrado en el techo |
 | Detección y agarre automáticos | `ArmIKController` detecta distancia y cierra; `Game/GameManager.cs` cuenta los brazos |
 | Modelo de Dr. Octopus con al menos 4 brazos | 4 brazos procedurales con tubo continuo; los 4 persiguen y agarran con IK |
 | Modelo de Spider-Man (placeholder) | Personaje procedural rojo/azul |
 | Entorno básico (almacén) | Suelo, pilares y cajas procedurales |
-| Solo librerías propias | Matemática (`Vec3`, `Mat4`, `MathUtil`), FK y Jacobiano propios; sin IK de Unity, sin Animation Rigging, sin plugins |
+| Solo librerías propias | Matemática (`Vec3`, `Mat4`, `MathUtil`), FK y derivadas numéricas propias; sin IK de Unity, sin Animation Rigging, sin plugins |
 
 ---
 
@@ -103,56 +103,39 @@ Cada método principal:
 
 ### 3.2 Cinemática inversa por descenso de gradiente
 
-Las variables que optimiza el solver son los **6 ángulos y las 6 longitudes** de
-cada brazo. La energía es:
+El solver optimiza los **6 ángulos** de cada brazo. El error es la distancia entre
+la pinza y el objetivo:
 
 ```
-E(θ, l) = ½‖FK(θ, l) − p_objetivo‖²
-        + (λ_l/2) · Σ (l_j − l0_j)²
-        + (λ_θ/2) · Σ (θ_j − θ*_j(t))²
+E(θ) = ½ · ‖FK(θ) − p_objetivo‖²
 ```
 
-- El término de longitudes (λ_l = 0,06) atrae cada segmento hacia su longitud base
-  cuando no hace falta: el brazo **se estira** al alejarse el objetivo y **se
-  retrae** al acercarse.
-- El término de postura (λ_θ = 0,25) atrae los ángulos hacia `θ*(t)`, que es la
-  pose de reposo más una **onda que recorre el brazo** (amplitud 7°, 2,2 rad/s,
-  desfase 0,8 rad por articulación). Así el brazo conserva una curvatura viva en
-  vez de quedarse tieso, sin dejar de apuntar al objetivo.
-
-Los gradientes son:
+Para cada articulación se prueba un pequeño giro (ε = 0,01 rad), se mide cuánto se
+mueve la pinza y se obtiene la derivada
+`∂E/∂θ_j = (FK − p) · ∂FK/∂θ_j` sin matrices especiales. La actualización es el
+descenso de gradiente con paso fijo:
 
 ```
-∂E/∂θ_j = (FK − p) · ∂FK/∂θ_j + λ_θ (θ_j − θ*_j)
-∂E/∂l_j = (FK − p) · ∂FK/∂l_j + λ_l (l_j − l0_j)
+θ_j ← θ_j − α · ∂E/∂θ_j        (α = 0,3 ; paso máximo 6°)
 ```
 
-El Jacobiano se calcula por **diferencias finitas** (ε = 0,01 rad para los ángulos
-y 5 mm para las longitudes). La actualización es la del descenso de gradiente:
+Se recorta siempre a ±120° y se hacen 8 iteraciones por frame (300 en el
+verificador) partiendo de los ángulos actuales. No hay búsqueda de línea ni
+términos de regularización: con un paso máximo pequeño la convergencia es estable.
 
-```
-θ_j ← θ_j − α · ∂E/∂θ_j        (α = 0,6 ; paso máximo 12°)
-l_j ← l_j − β · ∂E/∂l_j        (β = 0,14 ; paso máximo 6 cm)
-```
+### Estiramiento
 
-Detalles que dan estabilidad:
+La longitud no es una variable del solver. El brazo mide la distancia entre su
+base y el punto al que quiere llegar, la convierte en una escala (0,65×–1,2× la
+longitud base) y mueve las 6 longitudes hacia esa escala con un límite de
+velocidad (0,11 m/s por segmento): se estira cuando el objetivo está lejos y se
+encoge cuando está cerca.
 
-- **Recorte a límites** en cada paso: ángulos ±120°, longitudes 0,65×–1,22× la base.
-- **Búsqueda de línea**: si el paso completo no reduce la energía, el paso se
-  divide a la mitad hasta 4 veces; si ninguno mejora, se detiene la iteración.
-- **Arranque en caliente**: se parte del estado actual y se hacen 8 iteraciones por
-  frame, por lo que el brazo sigue al objetivo de forma continua.
-- **Suavizado del objetivo** (`Damp` exponencial, 0,2 s) para que los cambios de
-  posición no generen tirones.
-- **Dinámica de muelle-amortiguador**: la salida del solver no se aplica de golpe;
-  cada ángulo y cada longitud persiguen su valor objetivo con un muelle
-  (frecuencia 4,5 rad/s, amortiguación 0,75), lo que da aceleración y frenado
-  suaves y algo de inercia.
-- **Límite de velocidad** tras el muelle: 8°/s por articulación y 0,11 m/s por
-  segmento. Es lento a propósito: se ve cómo los brazos persiguen a Spider-Man y
-  no lo atrapan de inmediato.
+### Suavizado
 
-### 3.3 Agarre
+- El objetivo pasa por un `Damp` exponencial (0,12 s) para no dar tirones.
+- Tras el solver, cada ángulo se mueve hacia su valor con `MoveTowards` (8°/s;
+  ×7 durante el lanzamiento).
 
 ### 3.3 Dos modos: seguimiento y agarre
 
@@ -184,9 +167,9 @@ Cada brazo tiene dos comportamientos:
 - Los límites de salto son x ∈ [−1,0; 1,0], y ∈ [2,0; 3,1], z ∈ [1,6; 2,8]:
   dentro del alcance de los brazos pero lo bastante amplio para que tengan que
   perseguirlo. El cuadrado de barras está centrado en z = 2,2.
-- Cada salto dura 0,75 s, sigue una curva de Bézier con altura de arco 0,6 m y
-  aterriza en un punto sorteado a al menos 0,85 m del anterior. La pausa al caer
-  es muy corta (0,1–0,25 s), así que Spider-Man casi nunca se queda quieto.
+- Cada salto dura 0,75 s, sigue un arco parabólico simple (`Lerp` entre origen y
+  destino más `sin(πt)` × 0,6 m hacia arriba) y aterriza en un punto sorteado a al
+  menos 0,85 m del anterior. La pausa al caer es muy corta (0,1–0,25 s).
 - El destino y el momento del siguiente salto son aleatorios, de modo que los
   brazos tienen que perseguir un objetivo impredecible todo el tiempo.
 - Estados: **libre** (salta), **sujeto** (cuando un brazo completa el cierre de la
@@ -212,26 +195,27 @@ Cada brazo tiene dos comportamientos:
 6. **Verificadores automáticos** (`MathSelfTest`, `IKSelfTest`, verificación de
    FK en `ArmSceneBuilder`) para comprobar resultados sin depender de mirar la
    pantalla.
-7. **La extensión es otra variable del IK**: cada segmento ajusta su longitud con
-   el mismo descenso de gradiente (con regularización hacia la longitud base), en
-   lugar de escalar el brazo entero. Así el estiramiento es local y creíble.
+7. **Extensión proporcional a la distancia**: la escala de las longitudes
+   (0,65×–1,2×) sale de la distancia base–objetivo y se mueve con un límite de
+   velocidad; el descenso de gradiente solo resuelve los ángulos.
 8. **Salto aleatorio dentro de un cuadrado de 4 barras**: el enunciado permite
    que Spider-Man se balancee o salte. Se eligió salto aleatorio dentro de un
    área acotada por cuatro barras horizontales (que forman un cuadrado en el
    techo), para que el objetivo sea impredecible pero alcanzable.
 9. **Cuatro brazos activos**: el enunciado pide al menos 4 brazos en el modelo y
-   que dos o más persigan. Aquí los 4 usan IK y cada uno ataca desde su propia
-   dirección (desplazamiento 3D desde el objetivo hacia su base), de modo que no
-   se cruzan. La velocidad está limitada a propósito (8°/s y 0,11 m/s) para
-   que la persecución dure varios segundos.
+   que dos o más persigan. Aquí los 4 usan IK y apuntan en la dirección de
+   Spider-Man; cada uno se lanza desde su lado cuando entra en su alcance. La
+   velocidad está limitada a propósito (8°/s y 0,11 m/s) para que la persecución
+   dure varios segundos.
 10. **Tubo continuo con perfil de segmentos**: la apariencia de brazo mecánico se
     obtiene con una malla procedural (anillos) regenerada cada frame a partir de
     las bisagras, estrecha en las articulaciones y abombada en el centro de cada
     segmento. Las articulaciones no se ven como "cuentas" y solo la pinza lleva el
     acento naranja emisivo.
-11. **Movimiento con vida**: muelle-amortiguador por articulación y una onda de
-    postura dentro de la energía del IK evitan que el brazo se mueva como una
-    barra rígida y le dan un pequeño seguimiento (inercia) al perseguir el objetivo.
+11. **Seguimiento a distancia y agarre al contacto**: en seguimiento el brazo solo
+    apunta a 0,7 m de su base; cuando Spider-Man entra en el rango de 1,8 m, se
+    lanza hacia su cuerpo y solo cuando la pinza toca el cuerpo (≤ 0,16 m) empieza
+    a cerrarse y lo sujeta.
 
 ---
 
@@ -244,6 +228,6 @@ Resultados obtenidos con los verificadores del proyecto (menú **AA2** o
 |---|---|---|
 | Librería matemática | `AA2.EditorTools.MathSelfTest.Run` | **1325 comprobaciones, 0 fallos** (rotaciones, composición, cuaterniones, inversa rígida) |
 | FK de los brazos | `AA2.EditorTools.ArmSceneBuilder.BuildAndSave` | 4 brazos, 6 articulaciones, 4 controladores IK activos, error pinza **0,00000** en los 4 |
-| Solver IK (ángulos + longitudes) | `AA2.EditorTools.IKSelfTest.Run` | **40/40 objetivos** aleatorios alcanzados, error máximo **0,092 m**, medio **0,012 m**, 0 violaciones de límites; rango de extensión usado: **[−0,35, +0,22]** |
+| Solver IK (ángulos) | `AA2.EditorTools.IKSelfTest.Run` | **40/40 objetivos** aleatorios alcanzados, error máximo **0,115 m**, medio **0,027 m**, 0 violaciones de límites |
 
 ---

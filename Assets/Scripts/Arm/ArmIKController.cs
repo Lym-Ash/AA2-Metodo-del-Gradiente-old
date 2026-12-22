@@ -5,53 +5,34 @@ using UnityEngine;
 
 namespace AA2.Arm
 {
-
     public class ArmIKController : MonoBehaviour
     {
         public OctopusArm arm;
         public Transform target;
-        public Vector3 targetOffset = Vector3.zero;
 
         [Header("IK")]
         public int iterationsPerFrame = 8;
-        public float learningRate = 0.6f;
-        public float maxStepDeg = 12f;
+        public float learningRate = 0.3f;
+        public float maxStepDeg = 6f;
         public float tolerance = 0.02f;
 
-        [Header("Seguimiento (apuntar sin tocar)")]
-        [Tooltip("Radio (m) desde la base del brazo al que se queda apuntando en modo seguimiento.")]
+        [Header("Seguimiento")]
         public float followRadius = 0.7f;
-        public float targetSmoothing = 0.2f;
+        public float targetSmoothing = 0.12f;
 
         [Header("Agarre")]
-        [Tooltip("Distancia (m) base-centro de Spider-Man por debajo de la cual el brazo se lanza a agarrarlo.")]
-        public float lungeRange = 2.05f;
-        [Tooltip("Distancia (m) desde el centro de Spider-Man a la que se coloca la punta de la pinza al agarrar.")]
+        public float lungeRange = 1.8f;
         public float bodyRadius = 0.3f;
         public float lungeSmoothing = 0.05f;
-        public float grabTolerance = 0.13f;
+        public float grabTolerance = 0.16f;
         public float closeDuration = 0.2f;
-        [Tooltip("Multiplicador de los límites de velocidad mientras el brazo se lanza.")]
-        public float lungeSpeedMultiplier = 3.5f;
+        public float lungeSpeedMultiplier = 7f;
 
-        [Header("Velocidad articular y de extensión")]
+        [Header("Velocidad")]
         public float maxJointSpeedDeg = 8f;
-
-        [Tooltip("Límite de cambio de longitud por segundo de cada segmento (m).")]
         public float maxLengthSpeed = 0.11f;
-
-        [Header("Dinámica (muelle)")]
-        public float springFrequency = 4.5f;
-
-        [Range(0f, 1.5f)]
-        public float springDamping = 0.75f;
-
-        [Header("Onda de postura")]
-        public float waveAmplitudeDeg = 7f;
-        public float waveSpeed = 2.2f;
-        public float waveJointPhase = 0.8f;
-        public float wavePhase = 0f;
-        public float angleRegularization = 0.25f;
+        public float stretchMin = 0.65f;
+        public float stretchMax = 1.2f;
 
         public bool Gripped { get; private set; }
         public float Grip { get; private set; }
@@ -62,10 +43,7 @@ namespace AA2.Arm
         bool _hasTarget;
         bool _closing;
         float _closingTimer;
-        float[] _angleVelocity;
-        float[] _lengthVelocity;
-        float[] _defaultPose;
-        float[] _restPose;
+        float _stretch = 1f;
 
         void Awake()
         {
@@ -85,18 +63,13 @@ namespace AA2.Arm
             _closingTimer = 0f;
             Gripped = false;
             Grip = 0f;
+            _stretch = 1f;
 
             if (arm != null)
             {
                 arm.SetGrip(0f);
                 arm.SetAngles(arm.DefaultPose());
                 arm.SetLengths(arm.DefaultLengths());
-
-                int n = arm.JointCount;
-                _angleVelocity = new float[n];
-                _lengthVelocity = new float[n];
-                _defaultPose = arm.DefaultPose();
-                _restPose = new float[n];
             }
         }
 
@@ -108,29 +81,22 @@ namespace AA2.Arm
             Vector3 spiderPosition = target.position;
             Vector3 toSpider = spiderPosition - baseWorld;
             float distanceToSpider = toSpider.magnitude;
-            Vector3 dirToBase = distanceToSpider > 0.0001f
-                ? -toSpider / distanceToSpider
-                : Vector3.zero;
+            Vector3 dirToBase = distanceToSpider > 0.0001f ? -toSpider / distanceToSpider : Vector3.zero;
 
             SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
 
             float range = (spider != null && spider.Held) ? lungeRange * 1.2f : lungeRange;
-            if (!Lunging && !Gripped && distanceToSpider <= range)
-            {
-                BeginLunge();
-            }
+            if (!Lunging && !Gripped && distanceToSpider <= range) BeginLunge();
 
             Vector3 desiredPosition;
             float smoothing;
             if (Lunging || Gripped)
             {
-
                 desiredPosition = spiderPosition + dirToBase * bodyRadius;
                 smoothing = lungeSmoothing;
             }
             else
             {
-
                 desiredPosition = baseWorld + toSpider.normalized * followRadius;
                 smoothing = targetSmoothing;
             }
@@ -146,22 +112,29 @@ namespace AA2.Arm
                 _smoothedTarget = MathUtil.Damp(_smoothedTarget, wanted, smoothing, Time.deltaTime);
             }
 
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float speedMultiplier = (Lunging && !Gripped) ? lungeSpeedMultiplier : 1f;
+
+            float baseLength = 0f;
+            for (int j = 0; j < arm.JointCount; j++) baseLength += arm.definition.segmentLengths[j];
+
+            float targetLength = Mathf.Clamp(
+                Vector3.Distance(baseWorld, desiredPosition),
+                baseLength * stretchMin,
+                baseLength * stretchMax);
+            float currentLength = _stretch * baseLength;
+            currentLength = Mathf.MoveTowards(currentLength, targetLength, maxLengthSpeed * arm.JointCount * speedMultiplier * dt);
+            _stretch = currentLength / baseLength;
+
             float[] angles = arm.Angles;
             float[] lengths = arm.Lengths;
             int n = arm.JointCount;
 
-            if (_angleVelocity == null || _angleVelocity.Length != n)
-            {
-                _angleVelocity = new float[n];
-                _lengthVelocity = new float[n];
-            }
-
             float[] currentAngles = new float[n];
-            float[] currentLengths = new float[n];
             for (int j = 0; j < n; j++)
             {
                 currentAngles[j] = angles[j];
-                currentLengths[j] = lengths[j];
+                lengths[j] = arm.definition.segmentLengths[j] * _stretch;
             }
 
             IKParameters parameters = IKParameters.Default;
@@ -169,46 +142,13 @@ namespace AA2.Arm
             parameters.learningRate = learningRate;
             parameters.maxStepRad = maxStepDeg * MathUtil.Deg2Rad;
             parameters.tolerance = tolerance;
-            parameters.angleRegularization = angleRegularization;
 
-            if (_defaultPose == null || _defaultPose.Length != n)
-            {
-                _defaultPose = arm.DefaultPose();
-                _restPose = new float[n];
-            }
+            GradientDescentIK.Solve(arm, _smoothedTarget, angles, lengths, parameters);
 
-            float waveTime = Time.time * waveSpeed + wavePhase;
+            float maxAngleDelta = maxJointSpeedDeg * speedMultiplier * dt;
             for (int j = 0; j < n; j++)
             {
-                _restPose[j] = _defaultPose[j] +
-                               waveAmplitudeDeg * Mathf.Sin(waveTime + j * waveJointPhase);
-            }
-
-            GradientDescentIK.Solve(arm, _smoothedTarget, angles, lengths, parameters, _restPose);
-
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (dt > 0f)
-            {
-                float k = springFrequency * springFrequency;
-                float c = 2f * springDamping * springFrequency;
-                float speedMultiplier = (Lunging && !Gripped) ? lungeSpeedMultiplier : 1f;
-                float maxAngleDelta = maxJointSpeedDeg * speedMultiplier * dt;
-                float maxLengthDelta = maxLengthSpeed * speedMultiplier * dt;
-
-                for (int j = 0; j < n; j++)
-                {
-                    _angleVelocity[j] += (k * (angles[j] - currentAngles[j]) - c * _angleVelocity[j]) * dt;
-                    float nextAngle = currentAngles[j] + _angleVelocity[j] * dt;
-                    nextAngle = Mathf.MoveTowards(currentAngles[j], nextAngle, maxAngleDelta);
-                    _angleVelocity[j] = (nextAngle - currentAngles[j]) / dt;
-                    angles[j] = nextAngle;
-
-                    _lengthVelocity[j] += (k * (lengths[j] - currentLengths[j]) - c * _lengthVelocity[j]) * dt;
-                    float nextLength = currentLengths[j] + _lengthVelocity[j] * dt;
-                    nextLength = Mathf.MoveTowards(currentLengths[j], nextLength, maxLengthDelta);
-                    _lengthVelocity[j] = (nextLength - currentLengths[j]) / dt;
-                    lengths[j] = nextLength;
-                }
+                angles[j] = Mathf.MoveTowards(currentAngles[j], angles[j], maxAngleDelta);
             }
 
             arm.SetAngles(angles);
@@ -248,7 +188,6 @@ namespace AA2.Arm
                 if (Grip >= 1f)
                 {
                     Gripped = true;
-                    if (spider != null) spider.SetHeld(true);
                     Debug.Log("[AA2] " + arm.definition.id + " agarrado en t=" + Time.time.ToString("F2"));
                 }
             }

@@ -39,7 +39,6 @@ namespace AA2.Target
         float _captureT;
         Vector3 _from;
         Vector3 _to;
-        Vector3 _control;
         Vector3 _position;
         Vector3 _captureFrom;
 
@@ -130,7 +129,7 @@ namespace AA2.Target
             {
                 _jumpT += Time.deltaTime / Mathf.Max(0.05f, jumpDuration);
                 float t = Mathf.Clamp01(_jumpT);
-                _position = Bezier(_from, _control, _to, t);
+                _position = Vector3.Lerp(_from, _to, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * jumpArcHeight);
                 transform.position = _position;
 
                 Vector3 direction = _to - _from;
@@ -165,15 +164,8 @@ namespace AA2.Target
             }
 
             _to = target;
-            _control = (_from + _to) * 0.5f + Vector3.up * jumpArcHeight;
             _jumpT = 0f;
             _jumping = true;
-        }
-
-        static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float t)
-        {
-            float u = 1f - t;
-            return a * (u * u) + b * (2f * u * t) + c * (t * t);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace AA2.Dev
     {
         const int Fps = 30;
         const int TotalFrames = 600;
-        const int RestartFrame = 300;
+        const int RestartFrame = 330;
         const string Argument = "-demoCapture";
 
         public static string OutputDir

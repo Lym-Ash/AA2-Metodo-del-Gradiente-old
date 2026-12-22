@@ -259,7 +259,6 @@ namespace AA2.EditorTools
                 controller.bodyRadius = 0.3f;
                 controller.lungeSpeedMultiplier = 7f;
                 controller.grabTolerance = 0.16f;
-                controller.wavePhase = i * 1.3f;
                 controllers[i] = controller;
             }
 
