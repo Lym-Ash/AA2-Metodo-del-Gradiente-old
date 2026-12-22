@@ -27,11 +27,11 @@ namespace AA2.Target
 
         public bool Held
         {
-            get { return _held || _captured; }
+            get { return _holders > 0 || _captured; }
         }
 
         bool _jumping;
-        bool _held;
+        int _holders;
         bool _captured;
         float _jumpT;
         float _pauseTimer;
@@ -50,7 +50,7 @@ namespace AA2.Target
         public void ResetTarget()
         {
             _jumping = false;
-            _held = false;
+            _holders = 0;
             _captured = false;
             _jumpT = 0f;
             _heldTime = 0f;
@@ -62,20 +62,22 @@ namespace AA2.Target
             _pauseTimer = pauseMin;
         }
 
-        public void SetHeld(bool held)
+        public void BeginHold()
         {
             if (_captured) return;
 
-            if (held && !_held)
+            _holders++;
+            if (_holders == 1)
             {
-                _held = true;
                 _heldTime = 0f;
                 _jumping = false;
             }
-            else if (!held)
-            {
-                _held = false;
-            }
+        }
+
+        public void EndHold()
+        {
+            if (_captured) return;
+            if (_holders > 0) _holders--;
         }
 
         public void BeginCapture()
@@ -85,7 +87,6 @@ namespace AA2.Target
             _captured = true;
             _captureT = 0f;
             _captureFrom = transform.position;
-            _held = true;
             _jumping = false;
         }
 
@@ -110,7 +111,7 @@ namespace AA2.Target
 
             if (frozen) return;
 
-            if (_held)
+            if (_holders > 0)
             {
                 _heldTime += Time.deltaTime;
 

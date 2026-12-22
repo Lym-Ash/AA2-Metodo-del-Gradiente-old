@@ -168,7 +168,7 @@ namespace AA2.Arm
             {
                 _closing = true;
                 _closingTimer = 0f;
-                if (spider != null) spider.SetHeld(true);
+                if (spider != null) spider.BeginHold();
             }
 
             if (_closing)
@@ -179,6 +179,8 @@ namespace AA2.Arm
                     _closingTimer = 0f;
                     Grip = 0f;
                     arm.SetGrip(0f);
+                    if (spider != null) spider.EndHold();
+                    Debug.Log("[AA2] " + arm.definition.id + " suelta en t=" + Time.time.ToString("F2"));
                     return;
                 }
 

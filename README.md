@@ -61,19 +61,15 @@ Assets/Scripts/
 ├── Arm/
 │   ├── ArmDefinition.cs     Longitudes, límites, ejes, grosor
 │   ├── OctopusArm.cs        Jerarquía visual + FK propia + pinza (SetGrip)
-│   ├── ArmIKController.cs   Seguimiento del objetivo + máquina de agarre
-│   └── ArmPoseDemo.cs       Demo antigua de pose (solo FK)
+│   └── ArmIKController.cs   Seguimiento del objetivo + máquina de agarre
 ├── Target/
 │   └── SpiderManTarget.cs   Objetivo móvil
 ├── Game/
 │   └── GameManager.cs       Reglas, mensaje final y reinicio
-├── Dev/
-│   └── DemoCapture.cs     Grabador automático del vídeo (solo con -demoCapture)
 └── Editor/
     ├── MathSelfTest.cs      Verificador de la librería matemática
     ├── ArmSceneBuilder.cs   Generador de escena + verificador de FK
-    ├── IKSelfTest.cs        Verificador del solver IK
-    └── BuildPlayer.cs       Build de Windows para la demo
+    └── IKSelfTest.cs        Verificador del solver IK
 ```
 
 ### 3.1 Brazo (`OctopusArm`)
@@ -152,10 +148,11 @@ Cada brazo tiene dos comportamientos:
   lo sujeta, los demás amplían su alcance (× 1,2) para rodearlo también.
 - Mientras el brazo se lanza, Spider-Man **sigue saltando**. Cuando la pinza toca
   el cuerpo (≤ 0,16 m del punto de agarre), empieza a cerrarse en 0,2 s y en ese
-  momento avisa a Spider-Man (`SetHeld(true)`): pasa a estado **sujeto**, deja de
-  saltar, forcejea y es arrastrado lentamente (0,5 m/s) hacia Doc. Octopus. Al
-  terminar el cierre el brazo queda `Gripped`. Si el cierre se interrumpe, la
-  pinza se reabre y el brazo lo reintenta.
+  momento lo sujeta (`BeginHold()`): pasa a estado **sujeto**, deja de saltar,
+  forcejea y es arrastrado lentamente (0,5 m/s) hacia Doc. Octopus. Al terminar el
+  cierre el brazo queda `Gripped`. Si el cierre se interrumpe, la pinza se reabre,
+  llama a `EndHold()` y Spider-Man vuelve a saltar (salvo que otro brazo lo siga
+  sujetando).
 - Con 2 brazos `Gripped`, `GameManager` lanza la captura final: Spider-Man es
   arrastrado en 0,85 s hasta `(0; 2,1; 0,9)` y aparece `¡ATRAPADO!`.
 
@@ -172,9 +169,10 @@ Cada brazo tiene dos comportamientos:
   menos 0,85 m del anterior. La pausa al caer es muy corta (0,1–0,25 s).
 - El destino y el momento del siguiente salto son aleatorios, de modo que los
   brazos tienen que perseguir un objetivo impredecible todo el tiempo.
-- Estados: **libre** (salta), **sujeto** (cuando un brazo completa el cierre de la
-  pinza sobre su cuerpo: forcejea en el sitio) y **capturado** (arrastre de 0,85 s
-  hasta `holdPoint`). Al reiniciar (R) vuelve a libre desde `startPoint`.
+- Estados: **libre** (salta), **sujeto** (cuando la pinza toca su cuerpo y empieza
+  a cerrarse: forcejea en el sitio; si el cierre se cancela y ningún brazo lo
+  sujeta, vuelve a saltar) y **capturado** (arrastre de 0,85 s hasta `holdPoint`).
+  Al reiniciar (R) vuelve a libre desde `startPoint`.
 
 ---
 
