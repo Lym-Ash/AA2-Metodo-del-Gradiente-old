@@ -5,19 +5,7 @@ using UnityEngine;
 
 namespace AA2.Arm
 {
-    /// <summary>
-    /// Controla un brazo con IK por descenso de gradiente (ángulos + longitudes).
-    ///
-    /// Dos modos:
-    ///  - SEGUIMIENTO: el brazo apunta en la dirección de Spider-Man pero se
-    ///    queda a una distancia fija de su base (followRadius). Así "sigue su
-    ///    movimiento" sin entrar en su espacio ni atravesarlo.
-    ///  - AGARRE: cuando Spider-Man entra en el alcance del brazo, el brazo se
-    ///    lanza hacia la superficie de su cuerpo (bodyRadius desde su centro),
-    ///    cierra la pinza y lo sujeta. A partir de ahí Spider-Man deja de saltar.
-    /// La salida del solver pasa por un muelle-amortiguador y por límites de
-    /// velocidad; durante el lanzamiento los límites se multiplican.
-    /// </summary>
+
     public class ArmIKController : MonoBehaviour
     {
         public OctopusArm arm;
@@ -41,8 +29,8 @@ namespace AA2.Arm
         [Tooltip("Distancia (m) desde el centro de Spider-Man a la que se coloca la punta de la pinza al agarrar.")]
         public float bodyRadius = 0.3f;
         public float lungeSmoothing = 0.05f;
-        public float grabTolerance = 0.12f;
-        public float closeDuration = 0.25f;
+        public float grabTolerance = 0.13f;
+        public float closeDuration = 0.2f;
         [Tooltip("Multiplicador de los límites de velocidad mientras el brazo se lanza.")]
         public float lungeSpeedMultiplier = 3.5f;
 
@@ -126,9 +114,6 @@ namespace AA2.Arm
 
             SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
 
-            // ¿Entra en el alcance? Entonces el brazo se lanza a agarrarlo.
-            // Si Spider-Man ya está sujeto por otro brazo, los demás tienen un
-            // alcance algo mayor para rodearlo y sujetarlo también.
             float range = (spider != null && spider.Held) ? lungeRange * 1.2f : lungeRange;
             if (!Lunging && !Gripped && distanceToSpider <= range)
             {
@@ -139,15 +124,13 @@ namespace AA2.Arm
             float smoothing;
             if (Lunging || Gripped)
             {
-                // Punta sobre la superficie del cuerpo de Spider-Man, por el lado
-                // del brazo: la pinza se cierra alrededor de su cuerpo.
+
                 desiredPosition = spiderPosition + dirToBase * bodyRadius;
                 smoothing = lungeSmoothing;
             }
             else
             {
-                // Seguimiento: apuntar en su dirección quedándose a followRadius
-                // de la base. El brazo nunca invade el espacio de Spider-Man.
+
                 desiredPosition = baseWorld + toSpider.normalized * followRadius;
                 smoothing = targetSmoothing;
             }
@@ -245,16 +228,27 @@ namespace AA2.Arm
             {
                 _closing = true;
                 _closingTimer = 0f;
+                if (spider != null) spider.SetHeld(true);
             }
 
             if (_closing)
             {
+                if (TipError > grabTolerance * 2.5f)
+                {
+                    _closing = false;
+                    _closingTimer = 0f;
+                    Grip = 0f;
+                    arm.SetGrip(0f);
+                    return;
+                }
+
                 _closingTimer += Time.deltaTime;
                 Grip = Mathf.Clamp01(_closingTimer / Mathf.Max(0.01f, closeDuration));
                 arm.SetGrip(Grip);
                 if (Grip >= 1f)
                 {
                     Gripped = true;
+                    if (spider != null) spider.SetHeld(true);
                     Debug.Log("[AA2] " + arm.definition.id + " agarrado en t=" + Time.time.ToString("F2"));
                 }
             }
@@ -264,12 +258,6 @@ namespace AA2.Arm
         {
             Lunging = true;
             Debug.Log("[AA2] " + arm.definition.id + " se lanza en t=" + Time.time.ToString("F2"));
-
-            if (target != null)
-            {
-                SpiderManTarget spider = target.GetComponent<SpiderManTarget>();
-                if (spider != null) spider.SetHeld(true);
-            }
         }
     }
 }

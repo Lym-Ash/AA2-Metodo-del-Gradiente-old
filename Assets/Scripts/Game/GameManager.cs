@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace AA2.Game
 {
-    /// <summary>
-    /// Lógica del minijuego: espera a que al menos N brazos cierren la pinza sobre
-    /// Spider-Man, lleva el tiempo y muestra un HUD mínimo. R reinicia.
-    /// </summary>
+
     public class GameManager : MonoBehaviour
     {
         public ArmIKController[] arms;
@@ -77,12 +74,6 @@ namespace AA2.Game
 
         void OnGUI()
         {
-            GUIStyle label = new GUIStyle(GUI.skin.label);
-            label.fontSize = 18;
-            label.normal.textColor = Color.white;
-            GUI.Label(new Rect(16f, 12f, 320f, 26f), "Tiempo: " + Elapsed.ToString("0.0") + " s", label);
-            GUI.Label(new Rect(16f, 40f, 320f, 26f), "Brazos: " + Mathf.Min(GrippedArms, armsNeeded) + " / " + armsNeeded, label);
-
             if (!Won && !Lost) return;
 
             GUIStyle big = new GUIStyle(GUI.skin.label);

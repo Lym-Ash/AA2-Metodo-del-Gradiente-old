@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace AA2.IK
 {
-    /// <summary>Parámetros del descenso de gradiente.</summary>
+
     public struct IKParameters
     {
         public int iterations;
@@ -45,20 +45,6 @@ namespace AA2.IK
         }
     }
 
-    /// <summary>
-    /// Cinemática inversa por descenso de gradiente sobre ángulos Y longitudes.
-    ///
-    ///   E(θ, l) = 1/2 · ‖FK(θ, l) − objetivo‖² + λ/2 · Σ (l_j − l0_j)²
-    ///   ∂E/∂θ_j = (FK − p) · ∂FK/∂θ_j
-    ///   ∂E/∂l_j = (FK − p) · ∂FK/∂l_j + λ (l_j − l0_j)
-    ///   θ ← θ − α ∇θE ;  l ← l − β ∇lE
-    ///
-    /// El Jacobiano se obtiene por diferencias finitas y el paso se acepta solo
-    /// si reduce el error (búsqueda de línea que reduce el paso a la mitad). Los
-    /// ángulos y las longitudes se recortan siempre a sus límites. El término de
-    /// regularización hace que el brazo se encoja hacia su longitud base cuando
-    /// no necesita estar estirado.
-    /// </summary>
     public static class GradientDescentIK
     {
         public static float Solve(OctopusArm arm, Vec3 target, float[] angles, float[] lengths, IKParameters p, float[] restAngles = null)
@@ -95,8 +81,6 @@ namespace AA2.IK
                     Vec3 derivative = (perturbed - tip) / p.epsilonRad;
                     float gradient = Vec3.Dot(derivative, residual);
 
-                    // Sesgo de postura: atrae los ángulos hacia una pose de reposo
-                    // (una onda que recorre el brazo) para que no se quede rígido.
                     if (restAngles != null && j < restAngles.Length)
                     {
                         gradient += p.angleRegularization * (old - restAngles[j]) * MathUtil.Deg2Rad;
@@ -119,7 +103,7 @@ namespace AA2.IK
                     }
                 }
 
-                float currentEnergy = Energy(errorSq, lengths, arm.definition, p, optimizeLengths);
+                float currentEnergy = Energy(errorSq, lengths, angles, restAngles, arm.definition, p, optimizeLengths);
 
                 bool accepted = false;
                 float scale = 1f;
@@ -141,7 +125,7 @@ namespace AA2.IK
 
                     Vec3 candidate = arm.ComputeEndEffectorFor(trialAngles, trialLengths);
                     float candidateSq = (candidate - target).SqrMagnitude;
-                    float candidateEnergy = Energy(candidateSq, trialLengths, arm.definition, p, optimizeLengths);
+                    float candidateEnergy = Energy(candidateSq, trialLengths, trialAngles, restAngles, arm.definition, p, optimizeLengths);
 
                     if (candidateEnergy < currentEnergy - 1e-7f)
                     {
@@ -166,16 +150,28 @@ namespace AA2.IK
             return Mathf.Sqrt(errorSq);
         }
 
-        static float Energy(float errorSq, float[] lengths, ArmDefinition definition, IKParameters p, bool optimizeLengths)
+        static float Energy(float errorSq, float[] lengths, float[] angles, float[] restAngles, ArmDefinition definition, IKParameters p, bool optimizeLengths)
         {
             float energy = 0.5f * errorSq;
-            if (!optimizeLengths) return energy;
 
-            for (int j = 0; j < lengths.Length; j++)
+            if (optimizeLengths)
             {
-                float deviation = lengths[j] - definition.segmentLengths[j];
-                energy += 0.5f * p.lengthRegularization * deviation * deviation;
+                for (int j = 0; j < lengths.Length; j++)
+                {
+                    float deviation = lengths[j] - definition.segmentLengths[j];
+                    energy += 0.5f * p.lengthRegularization * deviation * deviation;
+                }
             }
+
+            if (angles != null && restAngles != null)
+            {
+                for (int j = 0; j < angles.Length && j < restAngles.Length; j++)
+                {
+                    float deviation = (angles[j] - restAngles[j]) * MathUtil.Deg2Rad;
+                    energy += 0.5f * p.angleRegularization * deviation * deviation;
+                }
+            }
+
             return energy;
         }
     }

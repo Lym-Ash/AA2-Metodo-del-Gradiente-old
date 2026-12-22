@@ -6,12 +6,7 @@ using UnityEngine;
 
 namespace AA2.Dev
 {
-    /// <summary>
-    /// Grabador automático del vídeo de demostración. Solo se activa si el
-    /// ejecutable recibe el argumento "-demoCapture". Captura la pantalla
-    /// (incluido el HUD de OnGUI) a 1280x720 a 30 fps con Time.captureFramerate
-    /// y cierra la aplicación al terminar. Los fotogramas se montan con ffmpeg.
-    /// </summary>
+
     public class DemoCapture : MonoBehaviour
     {
         const int Fps = 30;

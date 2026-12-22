@@ -6,11 +6,7 @@ using Random = UnityEngine.Random;
 
 namespace AA2.EditorTools
 {
-    /// <summary>
-    /// Verificador del núcleo matemático propio.
-    /// Compara Mat4/Vec3 contra UnityEngine en cientos de casos aleatorios.
-    /// Menú: AA2 ▸ Verificar matematicas (Core)
-    /// </summary>
+
     public static class MathSelfTest
     {
         const float Tol = 2e-3f;

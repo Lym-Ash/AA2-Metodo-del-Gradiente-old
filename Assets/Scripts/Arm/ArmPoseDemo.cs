@@ -2,11 +2,7 @@ using UnityEngine;
 
 namespace AA2.Arm
 {
-    /// <summary>
-    /// Demo de pose para validar la cinemática directa SIN IK todavía.
-    /// Cada articulación oscila con un desfase, produciendo un movimiento de tentáculo.
-    /// Pulsa Play y los brazos deben ondular suavemente, sin saltos.
-    /// </summary>
+
     public class ArmPoseDemo : MonoBehaviour
     {
         public OctopusArm[] arms;

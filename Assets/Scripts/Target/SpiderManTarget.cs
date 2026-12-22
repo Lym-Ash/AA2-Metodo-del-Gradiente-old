@@ -2,14 +2,7 @@ using UnityEngine;
 
 namespace AA2.Target
 {
-    /// <summary>
-    /// Objetivo móvil (Spider-Man): salta aleatoriamente dentro de una caja
-    /// delimitada por cuatro barras horizontales que forman un cuadrado.
-    ///
-    /// Estados: libre (salta de un punto a otro), sujeto (un brazo ya lo tiene:
-    /// deja de saltar y forcejea en el sitio) y capturado (dos brazos lo sujetan:
-    /// se hace una animación de arrastre hasta quedar frente a Doc. Octopus).
-    /// </summary>
+
     public class SpiderManTarget : MonoBehaviour
     {
         [Header("Área de saltos (caja)")]
@@ -32,7 +25,6 @@ namespace AA2.Target
         public bool frozen;
         public Vector3 startPoint = new Vector3(0f, 2.9f, 1.2f);
 
-        /// <summary>True si un brazo ya lo sujetó o está siendo capturado.</summary>
         public bool Held
         {
             get { return _held || _captured; }
@@ -71,7 +63,6 @@ namespace AA2.Target
             _pauseTimer = pauseMin;
         }
 
-        /// <summary>Un brazo ya lo sujetó: deja de saltar y forcejea.</summary>
         public void SetHeld(bool held)
         {
             if (_captured) return;
@@ -88,7 +79,6 @@ namespace AA2.Target
             }
         }
 
-        /// <summary>Dos brazos lo tienen: animación de arrastre hacia Doc. Octopus.</summary>
         public void BeginCapture()
         {
             if (_captured) return;
@@ -125,8 +115,6 @@ namespace AA2.Target
             {
                 _heldTime += Time.deltaTime;
 
-                // Un brazo ya lo sujeta: se deja arrastrar poco a poco hacia
-                // Doc. Octopus mientras forcejea (ya no salta).
                 _position = Vector3.MoveTowards(_position, holdPoint, 0.5f * Time.deltaTime);
 
                 float a = struggleAmplitude;

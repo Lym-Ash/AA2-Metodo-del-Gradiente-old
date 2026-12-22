@@ -11,12 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace AA2.EditorTools
 {
-    /// <summary>
-    /// Genera la escena jugable: almacén, Doctor Octopus con 4 brazos de 6
-    /// articulaciones controlados por IK de descenso de gradiente, Spider-Man
-    /// saltando de forma aleatoria dentro de un cuadrado de 4 barras y el HUD.
-    /// Menú: AA2 ▸ Crear escena de brazos (FK)
-    /// </summary>
+
     public static class ArmSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/AA2_Brazos.unity";
@@ -106,8 +101,6 @@ namespace AA2.EditorTools
                 crate.GetComponent<MeshRenderer>().sharedMaterial = crateMat;
             }
 
-            // Cuadrado de 4 barras horizontales en el techo (lado 2,8 m,
-            // centrado sobre la zona de saltos). Spider-Man salta dentro.
             GameObject frame = new GameObject("Cuadrado_Barras");
             frame.transform.SetParent(root.transform, false);
 
@@ -158,7 +151,6 @@ namespace AA2.EditorTools
             head.transform.localScale = Vector3.one * 0.55f;
             head.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
 
-            // 4 brazos activos: dos altos y dos bajos, a izquierda y derecha.
             Vector3[] basePositions =
             {
                 new Vector3(0.42f, 1.92f, 0.10f),
@@ -244,10 +236,10 @@ namespace AA2.EditorTools
             SpiderManTarget target = root.AddComponent<SpiderManTarget>();
             target.min = new Vector3(-1.0f, 2.0f, 1.6f);
             target.max = new Vector3(1.0f, 3.1f, 2.8f);
-            target.jumpDuration = 0.7f;
+            target.jumpDuration = 0.75f;
             target.jumpArcHeight = 0.6f;
-            target.pauseMin = 0.05f;
-            target.pauseMax = 0.2f;
+            target.pauseMin = 0.1f;
+            target.pauseMax = 0.25f;
             target.minJumpDistance = 0.85f;
             target.startPoint = new Vector3(1.0f, 3.0f, 2.7f);
             target.holdPoint = new Vector3(0f, 2.1f, 0.9f);
@@ -265,7 +257,8 @@ namespace AA2.EditorTools
                 controller.followRadius = 0.7f;
                 controller.lungeRange = 1.8f;
                 controller.bodyRadius = 0.3f;
-                controller.lungeSpeedMultiplier = 3.5f;
+                controller.lungeSpeedMultiplier = 7f;
+                controller.grabTolerance = 0.16f;
                 controller.wavePhase = i * 1.3f;
                 controllers[i] = controller;
             }

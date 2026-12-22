@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace AA2.Core
 {
-    /// <summary>Utilidades numéricas propias usadas por el solver y la animación.</summary>
+
     public static class MathUtil
     {
         public const float Deg2Rad = Mathf.PI / 180f;
@@ -55,7 +55,6 @@ namespace AA2.Core
             return t * t * t * (t * (t * 6f - 15f) + 10f);
         }
 
-        /// <summary>Suavizado exponencial independiente del framerate (útil para seguir un objetivo).</summary>
         public static float Damp(float current, float target, float smoothing, float deltaTime)
         {
             if (smoothing <= 0f) return target;

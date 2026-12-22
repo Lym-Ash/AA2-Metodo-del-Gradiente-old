@@ -2,10 +2,7 @@ using System;
 
 namespace AA2.Core
 {
-    /// <summary>
-    /// Vector 3D propio (no usamos UnityEngine.Vector3 para la matemática del solver).
-    /// Se usa en cinemática, Jacobiano y descenso de gradiente.
-    /// </summary>
+
     public struct Vec3
     {
         public float x, y, z;

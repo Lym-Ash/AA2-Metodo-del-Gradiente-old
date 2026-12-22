@@ -17,10 +17,7 @@ Repositorio: https://github.com/Lym-Ash/AA2-Metodo-del-Gradiente
 3. Pulsar **Play**. No hace falta controlar los brazos: detectan y agarran a
    Spider-Man automáticamente.
 4. Vídeo de demostración: `Documentacion/AA2_Demo.mp4` (20 s, 1280x720).
-5. Controles:
-   - **R**: reinicia la ronda (tiempo, brazos y objetivo).
-   - El HUD muestra el tiempo transcurrido y el contador de brazos que han cerrado
-     la pinza.
+5. Controles: **R** reinicia la ronda (tiempo, brazos y objetivo).
 6. Cuando **2 brazos** agarran a Spider-Man aparece `¡ATRAPADO!`. Si pasan 90 s sin
    lograrlo aparece `Se escapó...`.
 
@@ -69,7 +66,7 @@ Assets/Scripts/
 ├── Target/
 │   └── SpiderManTarget.cs   Objetivo móvil
 ├── Game/
-│   └── GameManager.cs       Reglas, HUD y reinicio
+│   └── GameManager.cs       Reglas, mensaje final y reinicio
 ├── Dev/
 │   └── DemoCapture.cs     Grabador automático del vídeo (solo con -demoCapture)
 └── Editor/
@@ -165,19 +162,19 @@ Cada brazo tiene dos comportamientos:
   Spider-Man pero se queda a 0,7 m de su base. No entra en el espacio del
   objetivo ni lo atraviesa: la caja de saltos está a más de 1,5 m de cada base.
 - **Garra (lanzamiento)**: cuando la distancia base–Spider-Man baja de
-  `lungeRange` (1,8 m), el brazo se lanza (límites de velocidad × 3,5) hacia la
+  `lungeRange` (1,8 m), el brazo se lanza (límites de velocidad × 7) hacia la
   superficie del cuerpo: el punto objetivo es
   `centro + dirección a la base × bodyRadius` (0,3 m), así la pinza queda en el
   lado del brazo y sus mordazas se cierran alrededor del torso. Si otro brazo ya
   lo sujeta, los demás amplían su alcance (× 1,2) para rodearlo también.
-- Al iniciar el lanzamiento, Spider-Man pasa a estado **sujeto**: deja de saltar,
-  forcejea y es arrastrado lentamente (0,5 m/s) hacia Doc. Octopus; así no vuelve
-  a atravesar ningún brazo. Cuando la pinza está a ≤ 0,12 m del punto de agarre,
-  se cierra en 0,25 s y el brazo queda `Gripped`.
+- Mientras el brazo se lanza, Spider-Man **sigue saltando**. Cuando la pinza toca
+  el cuerpo (≤ 0,16 m del punto de agarre), empieza a cerrarse en 0,2 s y en ese
+  momento avisa a Spider-Man (`SetHeld(true)`): pasa a estado **sujeto**, deja de
+  saltar, forcejea y es arrastrado lentamente (0,5 m/s) hacia Doc. Octopus. Al
+  terminar el cierre el brazo queda `Gripped`. Si el cierre se interrumpe, la
+  pinza se reabre y el brazo lo reintenta.
 - Con 2 brazos `Gripped`, `GameManager` lanza la captura final: Spider-Man es
   arrastrado en 0,85 s hasta `(0; 2,1; 0,9)` y aparece `¡ATRAPADO!`.
-Al completarse el cierre se marca `Gripped`; `GameManager` cuenta los brazos
-agarrados y declara victoria con 2.
 
 ### 3.4 Movimiento de Spider-Man
 
@@ -187,14 +184,14 @@ agarrados y declara victoria con 2.
 - Los límites de salto son x ∈ [−1,0; 1,0], y ∈ [2,0; 3,1], z ∈ [1,6; 2,8]:
   dentro del alcance de los brazos pero lo bastante amplio para que tengan que
   perseguirlo. El cuadrado de barras está centrado en z = 2,2.
-- Cada salto dura 0,7 s, sigue una curva de Bézier con altura de arco 0,6 m y
+- Cada salto dura 0,75 s, sigue una curva de Bézier con altura de arco 0,6 m y
   aterriza en un punto sorteado a al menos 0,85 m del anterior. La pausa al caer
-  es muy corta (0,05–0,2 s), así que Spider-Man casi nunca se queda quieto.
+  es muy corta (0,1–0,25 s), así que Spider-Man casi nunca se queda quieto.
 - El destino y el momento del siguiente salto son aleatorios, de modo que los
   brazos tienen que perseguir un objetivo impredecible todo el tiempo.
-- Estados: **libre** (salta), **sujeto** (un brazo ya lo tiene: forcejea en el
-  sitio) y **capturado** (arrastre de 0,85 s hasta `holdPoint`). Al reiniciar (R)
-  vuelve a libre desde `startPoint`.
+- Estados: **libre** (salta), **sujeto** (cuando un brazo completa el cierre de la
+  pinza sobre su cuerpo: forcejea en el sitio) y **capturado** (arrastre de 0,85 s
+  hasta `holdPoint`). Al reiniciar (R) vuelve a libre desde `startPoint`.
 
 ---
 

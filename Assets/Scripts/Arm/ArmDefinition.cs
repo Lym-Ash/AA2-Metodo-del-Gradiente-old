@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace AA2.Arm
 {
-    /// <summary>
-    /// Descripción geométrica de un brazo: cadena de N articulaciones de revolución
-    /// (eje Z local) con longitudes decrecientes, más la pose de la base en el cuerpo.
-    /// Es serializable para poder ajustarla desde el inspector.
-    /// </summary>
+
     [Serializable]
     public class ArmDefinition
     {

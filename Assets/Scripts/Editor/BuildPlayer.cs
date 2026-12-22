@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AA2.EditorTools
 {
-    /// <summary>Compila el ejecutable de Windows usado para la demo/vídeo.</summary>
+
     public static class BuildPlayer
     {
         [MenuItem("AA2/Build Windows (demo)")]

@@ -6,12 +6,7 @@ using UnityEngine;
 
 namespace AA2.EditorTools
 {
-    /// <summary>
-    /// Verifica el solver IK (descenso de gradiente sobre ángulos + longitudes)
-    /// con objetivos aleatorios alcanzables: debe converger cerca del objetivo sin
-    /// violar límites de articulación ni de extensión.
-    /// Menú: AA2 ▸ Verificar IK (descenso de gradiente)
-    /// </summary>
+
     public static class IKSelfTest
     {
         [MenuItem("AA2/Verificar IK (descenso de gradiente)")]
@@ -98,7 +93,6 @@ namespace AA2.EditorTools
             }
         }
 
-        /// <summary>Hash determinista (0..1) para generar objetivos reproducibles.</summary>
         static float Hash01(int seed)
         {
             uint x = (uint)seed;

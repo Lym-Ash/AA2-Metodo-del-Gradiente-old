@@ -2,7 +2,7 @@ using AA2.Core;
 
 namespace AA2.Kinematics
 {
-    /// <summary>Pose rígida (posición + orientación) en el espacio de la escena.</summary>
+
     public struct Pose3
     {
         public Vec3 Position;

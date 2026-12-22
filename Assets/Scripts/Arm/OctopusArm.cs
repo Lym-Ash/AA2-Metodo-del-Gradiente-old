@@ -4,15 +4,7 @@ using UnityEngine;
 
 namespace AA2.Arm
 {
-    /// <summary>
-    /// Brazo mecánico procedural de N articulaciones con segmentos extensibles.
-    ///
-    /// La parte visible es un tubo continuo y afinado que se genera por código
-    /// (anillos a lo largo de la cadena de bisagras): no hay eslabones ni bolas
-    /// de articulación, así el brazo se lee como un tentáculo. La cinemática
-    /// directa se calcula con la librería propia (Mat4/Vec3) y debe coincidir con
-    /// la posición real de la pinza; el editor lo verifica.
-    /// </summary>
+
     [DisallowMultipleComponent]
     public class OctopusArm : MonoBehaviour
     {
@@ -58,7 +50,6 @@ namespace AA2.Arm
             get { return _tip; }
         }
 
-        /// <summary>Apertura de la pinza: 0 = abierta, 1 = cerrada.</summary>
         public float Grip
         {
             get { return _grip; }
@@ -71,7 +62,6 @@ namespace AA2.Arm
             SetLengths(DefaultLengths());
         }
 
-        /// <summary>Ángulos iniciales: todos suaves y positivos, con un pequeño rizo.</summary>
         public float[] DefaultPose()
         {
             float[] pose = new float[JointCount];
@@ -82,7 +72,6 @@ namespace AA2.Arm
             return pose;
         }
 
-        /// <summary>Longitudes iniciales: las longitudes base de la definición.</summary>
         public float[] DefaultLengths()
         {
             float[] lengths = new float[JointCount];
@@ -90,7 +79,6 @@ namespace AA2.Arm
             return lengths;
         }
 
-        /// <summary>Crea toda la jerarquía. Se puede llamar desde el editor.</summary>
         public void Build()
         {
             ClearChildren();
@@ -128,7 +116,6 @@ namespace AA2.Arm
             _built = true;
         }
 
-        /// <summary>Fija los ángulos (los recorta a los límites) y actualiza la jerarquía y el tubo.</summary>
         public void SetAngles(float[] angles)
         {
             if (!_built) Build();
@@ -141,7 +128,6 @@ namespace AA2.Arm
             UpdateTubeMesh();
         }
 
-        /// <summary>Fija las longitudes (las recorta a los límites) y actualiza la jerarquía y el tubo.</summary>
         public void SetLengths(float[] lengths)
         {
             if (!_built) Build();
@@ -166,22 +152,16 @@ namespace AA2.Arm
             }
         }
 
-        /// <summary>Eje de rotación local de cada articulación: Y para la de guiñada, Z para el resto.</summary>
         public Vec3 JointAxis(int index)
         {
             return index == definition.yawJointIndex ? Vec3.UnitY : Vec3.UnitZ;
         }
 
-        /// <summary>
-        /// Cinemática directa propia: M = base · R(eje, θ0) · T(l0) · R(eje, θ1) · T(l1) …
-        /// Devuelve la matriz del extremo y rellena las posiciones de cada articulación.
-        /// </summary>
         public Mat4 ComputeEndEffector(out Vec3[] jointPositions)
         {
             return ComputeChain(_angles, _lengths, out jointPositions);
         }
 
-        /// <summary>FK pura con ángulos y longitudes dados, sin tocar la jerarquía ni asignar memoria.</summary>
         public Vec3 ComputeEndEffectorFor(float[] angles, float[] lengths)
         {
             int n = JointCount;
@@ -231,7 +211,6 @@ namespace AA2.Arm
             return m;
         }
 
-        /// <summary>Fija la apertura de la pinza (0 abierta, 1 cerrada) con interpolación suave.</summary>
         public void SetGrip(float t)
         {
             _grip = Mathf.Clamp01(t);
@@ -257,7 +236,6 @@ namespace AA2.Arm
             }
         }
 
-        /// <summary>Error entre la FK propia y la posición real de la pinza (para validación).</summary>
         public float FkTipError()
         {
             Vec3[] joints;
@@ -287,8 +265,6 @@ namespace AA2.Arm
             _tubeMesh.vertices = new Vector3[vertexCount];
             _tubeMesh.normals = new Vector3[vertexCount];
 
-            // Cada Quad se añade en los dos sentidos para que el tubo se vea
-            // desde cualquier lado; el exterior siempre queda frontal.
             int[] triangles = new int[(ringCount - 1) * sides * 12];
             int t = 0;
             for (int r = 0; r < ringCount - 1; r++)
@@ -341,9 +317,7 @@ namespace AA2.Arm
 
                 float u = (segment + t) / n;
                 float baseRadius = Mathf.Lerp(definition.startRadius, definition.endRadius, u);
-                // Perfil de segmentos: estrecho en las articulaciones y abombado
-                // en el centro de cada segmento, para que se lea como brazo
-                // mecánico articulado y no como un tubo liso.
+
                 float rib = 0.78f + 0.34f * Mathf.Sin(Mathf.PI * t);
                 float radius = baseRadius * rib;
 

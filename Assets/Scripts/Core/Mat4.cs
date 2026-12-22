@@ -2,10 +2,7 @@ using UnityEngine;
 
 namespace AA2.Core
 {
-    /// <summary>
-    /// Matriz rígida 4x4 propia: 3 filas de rotación (R0, R1, R2) + traslación T.
-    /// Convención: punto columna, p' = R * p + T (igual que UnityEngine).
-    /// </summary>
+
     public struct Mat4
     {
         public Vec3 R0, R1, R2;
@@ -52,7 +49,6 @@ namespace AA2.Core
                 R2.x * v.x + R2.y * v.y + R2.z * v.z);
         }
 
-        /// <summary>Inversa de una transformación rígida (R ortonormal, sin escala).</summary>
         public Mat4 InverseRigid()
         {
             Vec3 r0 = new Vec3(R0.x, R1.x, R2.x);
