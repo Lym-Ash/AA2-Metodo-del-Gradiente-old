@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/AA2_Brazos.unity
+    guid: fb75cf5e9b97b5f4b975bf095dd86a5f
   m_configObjects: {}

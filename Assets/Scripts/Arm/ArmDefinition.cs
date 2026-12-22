@@ -24,12 +24,23 @@ namespace AA2.Arm
         public float minAngleDeg = -120f;
         public float maxAngleDeg = 120f;
 
+        [Header("Ejes")]
+        [Tooltip("Índice de la articulación que gira sobre el eje Y local (giro/guía). Las demás giran sobre Z local.")]
+        public int yawJointIndex = 0;
+
         [Header("Grosor")]
-        public float startRadius = 0.13f;
-        public float endRadius = 0.045f;
+        public float startRadius = 0.15f;
+        public float endRadius = 0.055f;
+
+        [Header("Extensión (estiramiento)")]
+        [Tooltip("Cada segmento puede variar su longitud entre (1 + minExtension) y (1 + maxExtension) veces su longitud base.")]
+        public float minExtension = -0.35f;
+        public float maxExtension = 0.22f;
 
         [Header("Pose inicial")]
-        public float initialAngleDeg = 18f;
+        public float initialAngleDeg = 8f;
+        [Tooltip("Signo del rizo inicial: +1 o -1 para que los pares izquierda/derecha sean simétricos.")]
+        public float poseSign = 1f;
 
         public int JointCount
         {
@@ -57,6 +68,14 @@ namespace AA2.Arm
         public float ClampAngle(float degrees)
         {
             return Mathf.Clamp(degrees, minAngleDeg, maxAngleDeg);
+        }
+
+        public float ClampLength(int index, float length)
+        {
+            float baseLength = segmentLengths[index];
+            return Mathf.Clamp(length,
+                baseLength * (1f + minExtension),
+                baseLength * (1f + maxExtension));
         }
     }
 }
